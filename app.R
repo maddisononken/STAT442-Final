@@ -9,7 +9,7 @@ csv_path <- "State Crime 2024-2025 (FBI Tables 4 and 5 merged) - Combined.csv"
 # ---- Load & clean ----
 raw <- read.csv(csv_path, check.names = FALSE, stringsAsFactors = FALSE)
 
-# Numbers may come through as text like "1,461.8" or "-6.6%": strip and convert
+# Convert numbers
 to_num <- function(x) suppressWarnings(as.numeric(gsub("[,%$ ]", "", as.character(x))))
 id_cols <- c("State", "Region", "Division", "Data note")
 crime <- raw %>%
