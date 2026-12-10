@@ -1,307 +1,505 @@
 
 # Packages
 library(shiny)
+library(tidyverse)
 library(readxl)
-library(dplyr)
-library(ggplot2)
-library(stringr)
-library(tidyr)
 library(plotly)
 
-# Import only the first table's actual data
-crime_raw <- read_excel(
-  "CIUS_Table_1_Crime_in_the_United_States_by_Volume_and_Rate_per_100000_Inhabitants_2006-2025.xlsx",
-  range = "A5:T24",
+# Import Five Excel Files
+# Arrests by age
+age_raw <- read_excel(
+  "CIUS_Table_38_Arrests_by_Age_2025.xlsx",
   col_names = FALSE
 )
 
-# Rename columns
-names(crime_raw) <- c(
-  "year",
-  "population",
-  "violent_crime",
-  "violent_crime_rate",
-  "murder",
-  "murder_rate",
-  "rape",
-  "rape_rate",
-  "robbery",
-  "robbery_rate",
-  "aggravated_assault",
-  "aggravated_assault_rate",
-  "property_crime",
-  "property_crime_rate",
-  "burglary",
-  "burglary_rate",
-  "larceny_theft",
-  "larceny_theft_rate",
-  "motor_vehicle_theft",
-  "motor_vehicle_theft_rate"
+# Arrests by sex
+sex_raw <- read_excel(
+  "CIUS_Table_42_Arrests_by_Sex_2025.xlsx",
+  col_names = FALSE
 )
 
-# Convert columns to numeric
-crime_data <- crime_raw %>%
-  mutate(across(everything(), as.numeric)) %>%
-  arrange(year)
+# Arrests by race and ethnicity
+race_a <- read_excel(
+  "CIUS_Table_43A_Arrests_by_Race_and_Ethnicity_2025.xlsx",
+  col_names = FALSE
+)
 
-# Create total crime rate
-crime_data <- crime_data %>%
+race_b <- read_excel(
+  "CIUS_Table_43B_Arrests_by_Race_and_Ethnicity_2025_Continued.xlsx",
+  col_names = FALSE
+)
+
+race_c <- read_excel(
+  "CIUS_Table_43C_Arrests_by_Race_and_Ethnicity_2025_Continued.xlsx",
+  col_names = FALSE
+)
+
+age_column_names <- c(
+  "offense",
+  "total",
+  "under_15",
+  "under_18",
+  "age_18_over",
+  "under_10",
+  "age_10_12",
+  "age_13_14",
+  "age_15",
+  "age_16",
+  "age_17",
+  "age_18",
+  "age_19",
+  "age_20",
+  "age_21",
+  "age_22",
+  "age_23",
+  "age_24",
+  "age_25_29",
+  "age_30_34",
+  "age_35_39",
+  "age_40_44",
+  "age_45_49",
+  "age_50_54",
+  "age_55_59",
+  "age_60_64",
+  "age_65_over"
+)
+
+age_data <- age_raw %>%
+  slice(6:38) %>%
+  setNames(age_column_names) %>%
   mutate(
-    total_crime = violent_crime + property_crime,
-    total_crime_rate = (total_crime / population) * 100000
+    across(-offense, ~ as.numeric(as.character(.x)))
   )
 
-# Check data
-head(crime_data)
-dim(crime_data)
-str(crime_data)
+# Keep the overall totals
+age_summary <- age_data %>%
+  filter(offense %in% c("TOTAL", "Total percent distribution1"))
 
-# Crime categories
-crime_choices <- c(
-  "Total Crime" = "total_crime_rate",
-  "Violent Crime" = "violent_crime_rate",
-  "Murder" = "murder_rate",
-  "Rape" = "rape_rate",
-  "Robbery" = "robbery_rate",
-  "Aggravated Assault" = "aggravated_assault_rate",
-  "Property Crime" = "property_crime_rate",
-  "Burglary" = "burglary_rate",
-  "Larceny-Theft" = "larceny_theft_rate",
-  "Motor Vehicle Theft" = "motor_vehicle_theft_rate"
+# Keep individual offense categories
+age_data <- age_data %>%
+  filter(!offense %in% c("TOTAL", "Total percent distribution1"))
+
+sex_column_names <- c(
+  "offense",
+  "total",
+  "male",
+  "female",
+  "male_percent",
+  "female_percent",
+  "total_distribution",
+  "male_distribution",
+  "female_distribution"
 )
 
-crime_colors <- c(
-  total_crime_rate = "#111827",
-  violent_crime_rate = "#285F78",
-  murder_rate = "#D97706",
-  rape_rate = "#8B5CF6",
-  robbery_rate = "#0D9488",
-  aggravated_assault_rate = "#DB5575",
-  property_crime_rate = "#64748B",
-  burglary_rate = "#65A30D",
-  larceny_theft_rate = "#0891B2",
-  motor_vehicle_theft_rate = "#9333EA"
+sex_data <- sex_raw %>%
+  slice(7:38) %>%
+  setNames(sex_column_names) %>%
+  mutate(
+    across(-offense, ~ as.numeric(as.character(.x)))
+  )
+
+# Keep the overall total
+sex_summary <- sex_data %>%
+  filter(offense == "TOTAL")
+
+# Keep individual offense categories
+sex_data <- sex_data %>%
+  filter(offense != "TOTAL")
+
+race_column_names <- c(
+  "offense",
+  "race_total",
+  "race_white",
+  "race_black",
+  "race_american_indian",
+  "race_asian",
+  "race_pacific_islander",
+  "race_pct_total",
+  "race_pct_white",
+  "race_pct_black",
+  "race_pct_american_indian",
+  "race_pct_asian",
+  "race_pct_pacific_islander",
+  "ethnicity_total",
+  "ethnicity_hispanic",
+  "ethnicity_not_hispanic",
+  "ethnicity_pct_total",
+  "ethnicity_pct_hispanic",
+  "ethnicity_pct_not_hispanic"
 )
+
+race_a_data <- race_a %>%
+  slice(8:38) %>%
+  setNames(race_column_names) %>%
+  mutate(
+    across(-offense, ~ as.numeric(as.character(.x)))
+  )
+
+# Keep the overall total
+race_a_summary <- race_a_data %>%
+  filter(offense == "TOTAL")
+
+# Keep individual offense categories
+race_a_data <- race_a_data %>%
+  filter(offense != "TOTAL")
+
+race_b_data <- race_b %>%
+  slice(8:38) %>%
+  setNames(race_column_names) %>%
+  mutate(
+    across(-offense, ~ as.numeric(as.character(.x)))
+  )
+
+race_c_data <- race_c %>%
+  slice(8:38) %>%
+  setNames(race_column_names) %>%
+  mutate(
+    across(-offense, ~ as.numeric(as.character(.x)))
+  )
+
+race_b_summary <- race_b_data %>%
+  filter(offense == "TOTAL")
+
+race_b_data <- race_b_data %>%
+  filter(offense != "TOTAL")
+
+
+race_c_summary <- race_c_data %>%
+  filter(offense == "TOTAL")
+
+race_c_data <- race_c_data %>%
+  filter(offense != "TOTAL")
+
+race_a_data <- race_a_data %>%
+  mutate(age_group = "All ages")
+
+race_b_data <- race_b_data %>%
+  mutate(age_group = "Under 18")
+
+race_c_data <- race_c_data %>%
+  mutate(age_group = "18 and over")
+
+race_data <- bind_rows(
+  race_a_data,
+  race_b_data,
+  race_c_data
+)
+
+race_data %>%
+  count(age_group)
+
+age_plot_data <- age_data %>%
+  select(offense, age_15:age_65_over) %>%
+  pivot_longer(
+    cols = -offense,
+    names_to = "age_group",
+    values_to = "arrests"
+  )
+
+head(age_plot_data)
+
+sex_plot_data <- sex_data %>%
+  select(offense, male_percent, female_percent) %>%
+  pivot_longer(
+    cols = c(male_percent, female_percent),
+    names_to = "sex",
+    values_to = "percentage"
+  ) %>%
+  mutate(
+    sex = recode(
+      sex,
+      male_percent = "Male",
+      female_percent = "Female"
+    )
+  )
+
+race_plot_data <- race_data %>%
+  select(
+    offense,
+    age_group,
+    race_pct_white,
+    race_pct_black,
+    race_pct_american_indian,
+    race_pct_asian,
+    race_pct_pacific_islander
+  ) %>%
+  pivot_longer(
+    cols = starts_with("race_pct_"),
+    names_to = "race",
+    values_to = "percentage"
+  ) %>%
+  mutate(
+    race = recode(
+      race,
+      race_pct_white = "White",
+      race_pct_black = "Black or African American",
+      race_pct_american_indian = "American Indian or Alaska Native",
+      race_pct_asian = "Asian",
+      race_pct_pacific_islander = "Native Hawaiian or Other Pacific Islander"
+    )
+  )
+
+ethnicity_plot_data <- race_data %>%
+  select(
+    offense,
+    age_group,
+    ethnicity_pct_hispanic,
+    ethnicity_pct_not_hispanic
+  ) %>%
+  pivot_longer(
+    cols = starts_with("ethnicity_pct_"),
+    names_to = "ethnicity",
+    values_to = "percentage"
+  ) %>%
+  mutate(
+    ethnicity = recode(
+      ethnicity,
+      ethnicity_pct_hispanic = "Hispanic or Latino",
+      ethnicity_pct_not_hispanic = "Not Hispanic or Latino"
+    )
+  )
+
+age_plot_data <- age_data %>%
+  select(
+    offense,
+    under_10,
+    age_10_12,
+    age_13_14,
+    age_15:age_65_over
+  ) %>%
+  pivot_longer(
+    cols = -offense,
+    names_to = "age_group",
+    values_to = "arrests"
+  ) %>%
+  mutate(
+    age_group = recode(
+      age_group,
+      under_10 = "Under 10",
+      age_10_12 = "10–12",
+      age_13_14 = "13–14",
+      age_15 = "15",
+      age_16 = "16",
+      age_17 = "17",
+      age_18 = "18",
+      age_19 = "19",
+      age_20 = "20",
+      age_21 = "21",
+      age_22 = "22",
+      age_23 = "23",
+      age_24 = "24",
+      age_25_29 = "25–29",
+      age_30_34 = "30–34",
+      age_35_39 = "35–39",
+      age_40_44 = "40–44",
+      age_45_49 = "45–49",
+      age_50_54 = "50–54",
+      age_55_59 = "55–59",
+      age_60_64 = "60–64",
+      age_65_over = "65 and over"
+    )
+  )
 
 ui <- fluidPage(
-  titlePanel("Crime in the United States (2006–2025)"),
-  sidebarLayout(
-    sidebarPanel(
-      selectizeInput(
-        "crimes",
-        "Select Crime Categories to Compare:",
-        choices = crime_choices,
-        selected = c(
-          "total_crime_rate",
-          "violent_crime_rate",
-          "property_crime_rate"
-        ),
-        multiple = TRUE,
-        options = list(
-          plugins = list("remove_button"),
-          placeholder = "Select crime categories..."
-        )
-      ),
-      fluidRow(
-        column(3,
-               actionButton("range_5", "5Y", width = "100%")
-        ),
-        column(3,
-               actionButton("range_10", "10Y", width = "100%")
-        ),
-        column(3,
-               actionButton("range_15", "15Y", width = "100%")
-        ),
-        column(3,
-               actionButton("range_all", "ALL", width = "100%")
-        )
-      ),
-      
-      br(),
-      
-      sliderInput(
-        "years",
-        "Select Year Range:",
-        min = 2006,
-        max = 2025,
-        value = c(2006, 2025),
-        sep = ""
-      ),
-      checkboxInput(
-        "log_scale",
-        "Use logarithmic scale",
-        value = FALSE
-      )
-    ),
-    mainPanel(
-      h3("Crime Rate Over Time"),
-      plotlyOutput("crime_plot", height = "450px"),
-      br(),
-      
-      actionButton(
-        "show_notes",
-        "Show / Hide Interpretation Notes"
-      ),
-      
-      conditionalPanel(
-        condition = "input.show_notes % 2 == 1",
-        
-        wellPanel(
-          h4("Interpretation Notes"),
-          
-          p(
-            strong("Total Crime Rate: "),
-            "Represents the combined rate of violent and property crimes per 100,000 people."
-          ),
-          
-          p(
-            strong("Violent Crime: "),
-            "Includes murder, rape, robbery, and aggravated assault."
-          ),
-          
-          p(
-            strong("Property Crime: "),
-            "Includes burglary, larceny-theft, and motor vehicle theft."
-          ),
-          
-          p(
-            strong("Changes Over Time: "),
-            "Crime rates may be affected by changes in reporting practices and definitions. Comparisons across years should be interpreted carefully."
-          ),
-          
-          p(
-            strong("Logarithmic Scale: "),
-            "Equal distances represent equal ratios rather than equal differences."
-          )
-        )
-      ),
-        open = FALSE
-      )
-    ),
-  )
+  
+  titlePanel("Arrests by Demographics"),
+  
+  h4("Explore arrest patterns across different demographic groups"),
+  
+  hr(),
+  
+  h3("Arrests by Age"),
+  
+  selectInput(
+    "age_offense",
+    "Select an offense:",
+    choices = sort(unique(age_plot_data$offense))
+  ),
+  
+  plotlyOutput("age_plot"),
+  
+  hr(),
+  
+  h3("Arrests by Sex"),
+  
+  selectInput(
+    "sex_offense",
+    "Select an offense:",
+    choices = sort(unique(sex_plot_data$offense))
+  ),
+  
+  plotlyOutput("sex_plot"),
+  
+  hr(),
+  
+  h3("Arrests by Race"),
+  
+  selectInput(
+    "race_offense",
+    "Select an offense:",
+    choices = sort(unique(race_plot_data$offense))
+  ),
+  
+  selectInput(
+    "race_age",
+    "Select an age group:",
+    choices = c("All ages", "Under 18", "18 and over")
+  ),
+  
+  plotlyOutput("race_plot"),
+  
+  hr(),
+  
+  h3("Arrests by Ethnicity"),
+  
+  selectInput(
+    "ethnicity_offense",
+    "Select an offense:",
+    choices = sort(unique(ethnicity_plot_data$offense))
+  ),
+  
+  selectInput(
+    "ethnicity_age",
+    "Select an age group:",
+    choices = c("All ages", "Under 18", "18 and over")
+  ),
+  
+  plotlyOutput("ethnicity_plot")
+  
+)
 
 server <- function(input, output, session) {
-  # Time range buttons
   
-  observeEvent(input$range_5, {
-    updateSliderInput(
-      session, "years",
-      value = c(2021, 2025)
-    )
-  })
-  
-  observeEvent(input$range_10, {
-    updateSliderInput(
-      session, "years",
-      value = c(2016, 2025)
-    )
-  })
-  
-  observeEvent(input$range_15, {
-    updateSliderInput(
-      session, "years",
-      value = c(2011, 2025)
-    )
-  })
-  
-  observeEvent(input$range_all, {
-    updateSliderInput(
-      session, "years",
-      value = c(2006, 2025)
-    )
-  })
-  
-  output$crime_plot <- renderPlotly({
+  output$age_plot <- renderPlotly({
     
-    plot_data <- crime_data %>%
-      filter(
-        year >= input$years[1],
-        year <= input$years[2]
-      ) %>%
-      arrange(year)
-    
-    selected_crimes <- input$crimes
-    
-    validate(
-      need(
-        length(selected_crimes) > 0,
-        "Please select at least one crime category."
-      )
-    )
-    
-    p <- plot_ly()
-    
-    for (crime in selected_crimes) {
-      
-      crime_name <- names(crime_choices)[
-        crime_choices == crime
-      ]
-      
-      p <- p %>%
-        add_trace(
-          x = plot_data$year,
-          y = plot_data[[crime]],
-          type = "scatter",
-          mode = "lines+markers",
-          name = crime_name,
-          
-          line = list(
-            color = crime_colors[[crime]],
-            width = 3
-          ),
-          
-          marker = list(
-            color = crime_colors[[crime]],
-            size = 7
-          ),
-          
-          text = paste(
-            "Crime:", crime_name,
-            "<br>Year:", plot_data$year,
-            "<br>Rate:", round(plot_data[[crime]], 2)
-          ),
-          hovertemplate = "%{text}<extra></extra>"
+    age_plot_data %>%
+      filter(offense == input$age_offense) %>%
+      plot_ly(
+        x = ~age_group,
+        y = ~arrests,
+        type = "bar",
+        marker = list(color = "#285F78"),
+        hovertemplate = paste(
+          "Age group: %{x}<br>",
+          "Arrests: %{y:,.0f}",
+          "<extra></extra>"
         )
-    }
-    
-    p %>%
+      ) %>%
       layout(
         xaxis = list(
-          title = "Year",
-          dtick = 2,
-          showgrid = FALSE,
-          zeroline = FALSE,
-          showline = TRUE,
-          linecolor = "#D1D5DB"
+          title = "Age Group",
+          categoryorder = "array",
+          categoryarray = c(
+            "Under 10", "10–12", "13–14",
+            "15", "16", "17", "18", "19", "20",
+            "21", "22", "23", "24", "25–29",
+            "30–34", "35–39", "40–44", "45–49",
+            "50–54", "55–59", "60–64", "65 and over"
+          )
         ),
-        
         yaxis = list(
-          title = "Rate per 100,000 People",
-          type = if (input$log_scale) "log" else "linear",
-          showgrid = FALSE,
-          zeroline = FALSE,
-          showline = FALSE
+          title = "Number of Arrests",
+          separatethousands = TRUE
         ),
-        
-        hovermode = "x unified",
-        
-        margin = list(
-          l = 70,
-          r = 30,
-          t = 30,
-          b = 100
-        ),
-        
-        plot_bgcolor = "white",
-        paper_bgcolor = "white"
-      ) %>%
-      config(
-        displayModeBar = TRUE,
-        displaylogo = FALSE,
-        responsive = TRUE
+        bargap = 0.25
       )
     
   })
+  
+  output$sex_plot <- renderPlotly({
+    
+    sex_plot_data %>%
+      filter(offense == input$sex_offense) %>%
+      plot_ly(
+        x = ~sex,
+        y = ~percentage,
+        type = "bar",
+        marker = list(color = c("#285F78", "#D97706")),
+        hovertemplate = paste(
+          "Sex: %{x}<br>",
+          "Percentage: %{y:.1f}%",
+          "<extra></extra>"
+        )
+      ) %>%
+      layout(
+        xaxis = list(title = "Sex"),
+        yaxis = list(
+          title = "Percentage of Arrests",
+          ticksuffix = "%",
+          range = c(0, 100)
+        ),
+        bargap = 0.4
+      )
+    
+  })
+  
+  
+  output$race_plot <- renderPlotly({
+    
+    race_plot_data %>%
+      filter(
+        offense == input$race_offense,
+        age_group == input$race_age
+      ) %>%
+      plot_ly(
+        x = ~race,
+        y = ~percentage,
+        type = "bar",
+        marker = list(color = "#285F78"),
+        hovertemplate = paste(
+          "Race: %{x}<br>",
+          "Percentage: %{y:.1f}%",
+          "<extra></extra>"
+        )
+      ) %>%
+      layout(
+        xaxis = list(
+          title = "Race",
+          tickangle = -30
+        ),
+        yaxis = list(
+          title = "Percentage of Arrests",
+          ticksuffix = "%",
+          range = c(0, 100)
+        ),
+        bargap = 0.3
+      )
+    
+  })
+  
+  
+  output$ethnicity_plot <- renderPlotly({
+    
+    ethnicity_plot_data %>%
+      filter(
+        offense == input$ethnicity_offense,
+        age_group == input$ethnicity_age
+      ) %>%
+      plot_ly(
+        x = ~ethnicity,
+        y = ~percentage,
+        type = "bar",
+        marker = list(color = "#D97706"),
+        hovertemplate = paste(
+          "Ethnicity: %{x}<br>",
+          "Percentage: %{y:.1f}%",
+          "<extra></extra>"
+        )
+      ) %>%
+      layout(
+        xaxis = list(
+          title = "Ethnicity"
+        ),
+        yaxis = list(
+          title = "Percentage of Arrests",
+          ticksuffix = "%",
+          range = c(0, 100)
+        ),
+        bargap = 0.4
+      )
+    
+  })
+
 }
 
 shinyApp(ui = ui, server = server)
